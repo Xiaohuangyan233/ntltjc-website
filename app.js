@@ -437,15 +437,25 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  /* ---------- Inquiry form: compose email locally ---------- */
+  /* ---------- Inquiry form: compose an SMS locally ---------- */
   const form = document.getElementById("inquiry-form");
   const nameField = document.getElementById("field-name");
   const contactField = document.getElementById("field-contact");
   const productField = document.getElementById("field-product");
+  const smsToField = document.getElementById("field-sms-to");
   const messageField = document.getElementById("field-message");
   const formStatus = document.getElementById("form-status");
   const copyButton = document.getElementById("copy-inquiry");
   const inquireButton = document.getElementById("product-inquire");
+
+  const getRecipient = () => {
+    const phone = smsToField ? smsToField.value : "18006275768";
+    const option = smsToField ? smsToField.options[smsToField.selectedIndex] : null;
+    return {
+      phone,
+      label: option ? option.textContent.trim() : "黄先生"
+    };
+  };
 
   const buildInquiry = () => {
     const name = nameField.value.trim();
@@ -453,16 +463,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const selected = productField.value;
     const message = messageField.value.trim();
     return {
-      subject: `官网咨询｜${selected}｜${name}`,
+      recipient: getRecipient(),
       body: [
-        "您好，砻腾建材：",
-        "",
-        `我是${name}，希望了解【${selected}】。`,
-        "",
-        `联系方式：${contact}`,
-        `项目需求：${message}`,
-        "",
-        "（此邮件由官网咨询单生成）"
+        "【砻腾建材官网咨询】",
+        `称呼：${name}`,
+        `手机：${contact}`,
+        `产品：${selected}`,
+        `需求：${message}`
       ].join("\r\n")
     };
   };
@@ -479,19 +486,19 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       const inquiry = buildInquiry();
-      setStatus("正在打开您的邮件客户端…");
-      const mailto =
-        "mailto:401922980@qq.com?subject=" +
-        encodeURIComponent(inquiry.subject) +
-        "&body=" +
-        encodeURIComponent(inquiry.body);
-      window.location.href = mailto;
+      const isIOS =
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const bodySeparator = isIOS ? "&" : "?";
+      setStatus(`正在打开短信应用，收件人：${inquiry.recipient.label}…`);
+      window.location.href = `sms:${inquiry.recipient.phone}${bodySeparator}body=${encodeURIComponent(inquiry.body)}`;
       window.setTimeout(() => {
-        setStatus("如未弹出邮件客户端，请点击“复制咨询内容”，再通过邮箱或电话联系我们。");
-      }, 1200);
+        setStatus("如未弹出短信应用，请点击“复制短信内容”后发送至黄先生，或直接致电联系我们。");
+      }, 1600);
     });
 
     form.addEventListener("input", () => setStatus(""));
+    form.addEventListener("change", () => setStatus(""));
   }
 
   const fallbackCopy = (text) => {
@@ -520,7 +527,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       const inquiry = buildInquiry();
-      const text = `收件人：401922980@qq.com\r\n主题：${inquiry.subject}\r\n\r\n${inquiry.body}`;
+      const text = inquiry.body;
       let copied = false;
       try {
         if (navigator.clipboard && window.isSecureContext) {
@@ -531,7 +538,11 @@ document.addEventListener("DOMContentLoaded", () => {
         copied = false;
       }
       if (!copied) copied = fallbackCopy(text);
-      setStatus(copied ? "咨询内容已复制，可粘贴到邮件或聊天窗口发送。" : "复制失败，请手动选择表单内容或直接致电联系我们。");
+      setStatus(
+        copied
+          ? `短信内容已复制，请发送至 ${inquiry.recipient.label}。`
+          : "复制失败，请手动长按选择短信内容，或直接致电联系我们。"
+      );
     });
   }
 
@@ -549,7 +560,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("contact").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
         nameField.focus({ preventScroll: true });
       }, 80);
-      setStatus("产品信息已带入咨询单，请补充称呼、联系方式与项目需求。");
+      setStatus("产品信息已带入咨询单，请补充称呼、手机号码与项目需求。");
     });
   }
 
